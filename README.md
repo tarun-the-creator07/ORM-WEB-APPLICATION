@@ -1,4 +1,4 @@
-<img width="720" height="700" alt="image" src="https://github.com/user-attachments/assets/b4ba105a-9845-4f58-a30a-a9307dfc29f9" /># Django ORM – Food Order Management System
+Django ORM – Food Order Management System
 
 ## Project Overview
 
