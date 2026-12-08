@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A simple task manager powered by Flask and SQLAlchemy.">
+  <title>TaskFlow — ORM Task Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">✓</span><span>taskflow</span></a>
+      <div class="side-label">WORKSPACE</div>
+      <a class="nav-link active" href="{{ url_for('index') }}"><span>▦</span> All tasks</a>
+      <div class="side-note">
+        <div class="note-icon">✦</div>
+        <strong>Small steps add up.</strong>
+        <p>Keep your focus, organise your day, and make progress one task at a time.</p>
+      </div>
+      <div class="sidebar-footer"><span class="online-dot"></span> Your workspace</div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div><div class="eyebrow">YOUR WORKSPACE</div><h1>Task overview</h1></div>
+        <button class="button button-primary" id="open-create" type="button"><span>＋</span> New task</button>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for category, message in messages %}
+              <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <section class="welcome-row">
+        <div><h2>Make today count.</h2><p>Here’s what’s happening with your tasks.</p></div>
+        <div class="date-chip">◷ &nbsp; {{ today.strftime('%A, %d %B %Y') }}</div>
+      </section>
+
+      <section class="stats-grid">
+        <article class="stat-card"><div class="stat-top"><span>Total tasks</span><span class="stat-icon purple">▦</span></div><strong>{{ stats.total }}</strong><small>Across your workspace</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Pending</span><span class="stat-icon amber">◷</span></div><strong>{{ stats.pending }}</strong><small>Waiting to get started</small></article>
+        <article class="stat-card"><div class="stat-top"><span>In progress</span><span class="stat-icon blue">↗</span></div><strong>{{ stats.progress }}</strong><small>Currently being worked on</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Completed</span><span class="stat-icon green">✓</span></div><strong>{{ stats.completed }}</strong><small>Great work so far</small></article>
+      </section>
+
+      <section class="tasks-section">
+        <div class="section-heading"><div><h2>Your tasks</h2><p>Manage and track everything in one place.</p></div><span class="task-count">{{ tasks|length }} shown</span></div>
+        <form class="filters" method="get" action="{{ url_for('index') }}">
+          <label class="search-box"><span>⌕</span><input type="search" name="q" value="{{ search }}" placeholder="Search tasks..."></label>
+          <select name="status" aria-label="Filter by status">
+            {% for value in ['All', 'Pending', 'In Progress', 'Completed'] %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ value }} status</option>{% endfor %}
+          </select>
+          <select name="priority" aria-label="Filter by priority">
+            {% for value in ['All', 'Low', 'Medium', 'High'] %}<option value="{{ value }}" {% if priority_filter == value %}selected{% endif %}>{{ value }} priority</option>{% endfor %}
+          </select>
+          <button class="button button-light" type="submit">Filter</button>
+          {% if search or status_filter != 'All' or priority_filter != 'All' %}<a class="clear-link" href="{{ url_for('index') }}">Clear</a>{% endif %}
+        </form>
+
+        {% if tasks %}
+          <div class="task-list">
+            {% for task in tasks %}
+              <article class="task-card {% if task.status == 'Completed' %}is-complete{% endif %}">
+                <div class="task-check {% if task.status == 'Completed' %}checked{% endif %}">{% if task.status == 'Completed' %}✓{% else %}{{ loop.index }}{% endif %}</div>
+                <div class="task-main">
+                  <div class="task-title-row"><h3>{{ task.title }}</h3><span class="priority priority-{{ task.priority|lower }}">{{ task.priority }}</span></div>
+                  {% if task.description %}<p class="task-description">{{ task.description }}</p>{% endif %}
+                  <div class="task-meta"><span>#{% if task.id < 10 %}0{% endif %}{{ task.id }}</span>{% if task.due_date %}<span>Due {{ task.due_date.strftime('%d %b %Y') }}</span>{% endif %}<span class="status status-{{ task.status|lower|replace(' ', '-') }}">{{ task.status }}</span></div>
+                </div>
+                <div class="task-actions">
+                  <form method="post" action="{{ url_for('update_status', task_id=task.id) }}">
+                    <select name="status" aria-label="Change status for {{ task.title }}" onchange="this.form.submit()">
+                      {% for value in ['Pending', 'In Progress', 'Completed'] %}<option value="{{ value }}" {% if task.status == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+                    </select>
+                  </form>
+                  <button class="icon-button edit-task" type="button" title="Edit task" aria-label="Edit {{ task.title }}"
+                    data-id="{{ task.id }}" data-title="{{ task.title }}" data-description="{{ task.description }}"
+                    data-priority="{{ task.priority }}" data-due="{{ task.due_date.isoformat() if task.due_date else '' }}">✎</button>
+                  <form method="post" action="{{ url_for('delete_task', task_id=task.id) }}" onsubmit="return confirm('Delete this task?')">
+                    <button class="icon-button delete-button" type="submit" title="Delete task" aria-label="Delete {{ task.title }}">×</button>
+                  </form>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state"><div class="empty-icon">✦</div><h3>No tasks found</h3><p>{% if search or status_filter != 'All' or priority_filter != 'All' %}Try changing your search or filters.{% else %}Add your first task and start making progress.{% endif %}</p><button class="button button-primary" id="empty-create" type="button">＋ Create a task</button></div>
+        {% endif %}
+      </section>
+      <footer class="page-footer">Built with Flask · SQLAlchemy · SQLite</footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="task-modal" aria-hidden="true">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header"><div><div class="eyebrow">TASK DETAILS</div><h2 id="modal-title">Create a task</h2></div><button class="icon-button close-modal" type="button" aria-label="Close">×</button></div>
+      <form id="task-form" method="post" action="{{ url_for('create_task') }}">
+        <label class="field-label" for="task-title">Task title</label>
+        <input class="field" id="task-title" name="title" maxlength="120" placeholder="e.g. Finish project report" required>
+        <label class="field-label" for="task-description">Description <span>(optional)</span></label>
+        <textarea class="field textarea" id="task-description" name="description" rows="3" placeholder="Add a few details..."></textarea>
+        <div class="field-grid"><div><label class="field-label" for="task-priority">Priority</label><select class="field" id="task-priority" name="priority"><option>Low</option><option selected>Medium</option><option>High</option></select></div><div><label class="field-label" for="task-due">Due date</label><input class="field" id="task-due" name="due_date" type="date"></div></div>
+        <div class="modal-actions"><button class="button button-light close-modal" type="button">Cancel</button><button class="button button-primary" type="submit" id="save-task">Create task</button></div>
+      </form>
+    </section>
+  </div>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
